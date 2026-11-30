@@ -17,12 +17,16 @@ export async function sendNotification(input: {
 
   const resend = new Resend(apiKey);
   const from =
-    readEnv("RESEND_FROM_EMAIL") ?? "Metablify <onboarding@resend.dev>";
-  const to = readEnv("NOTIFY_EMAIL") ?? siteConfig.notifyEmail;
+    readEnv("RESEND_FROM_EMAIL") ?? "Metablify Website <forms@metablify.com>";
+  // NOTIFY_EMAIL may hold several addresses separated by commas.
+  const to = (readEnv("NOTIFY_EMAIL") ?? siteConfig.notifyEmail)
+    .split(",")
+    .map((address) => address.trim())
+    .filter(Boolean);
 
   const { error } = await resend.emails.send({
     from,
-    to: [to],
+    to,
     replyTo: input.replyTo,
     subject: input.subject,
     text: input.text,

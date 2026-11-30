@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { sendNotification } from "@/lib/notify";
+import { saveToSheet } from "@/lib/sheet";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { leadSchema } from "@/lib/validations";
 
@@ -62,22 +63,33 @@ export async function POST(request: Request) {
     ["Timeline", data.timeline],
   ];
 
-  const sent = await sendNotification({
-    replyTo: data.email,
-    subject: `Metablify dataset assessment request: ${data.organization}`,
-    text: [
-      `Name: ${data.name}`,
-      `Email: ${data.email}`,
-      `Organization: ${data.organization}`,
-      ...qualifiers
-        .filter(([, v]) => v && v.length > 0)
-        .map(([label, v]) => `${label}: ${v}`),
-      "",
-      data.message,
-    ].join("\n"),
-  });
+  // Email and the backup sheet run together. The visitor only sees an error
+  // when both fail, so one outage never loses a request.
+  const [sent, saved] = await Promise.all([
+    sendNotification({
+      replyTo: data.email,
+      subject: `Metablify dataset assessment request: ${data.organization}`,
+      text: [
+        `Name: ${data.name}`,
+        `Email: ${data.email}`,
+        `Organization: ${data.organization}`,
+        ...qualifiers
+          .filter(([, v]) => v && v.length > 0)
+          .map(([label, v]) => `${label}: ${v}`),
+        "",
+        data.message,
+      ].join("\n"),
+    }),
+    saveToSheet("assessment", {
+      Name: data.name,
+      Email: data.email,
+      Organization: data.organization,
+      ...Object.fromEntries(qualifiers.map(([label, v]) => [label, v ?? ""])),
+      Message: data.message,
+    }),
+  ]);
 
-  if (!sent.ok) {
+  if (!sent.ok && !saved) {
     return NextResponse.json({ error: sent.error }, { status: 500 });
   }
 

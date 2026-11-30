@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { sendNotification } from "@/lib/notify";
+import { saveToSheet } from "@/lib/sheet";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { discussSchema, interestLabels } from "@/lib/validations";
 
@@ -51,20 +52,31 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true });
   }
 
-  const sent = await sendNotification({
-    replyTo: data.email,
-    subject: `Metablify project inquiry: ${interestLabels[data.interest]}`,
-    text: [
-      `Name: ${data.name}`,
-      `Email: ${data.email}`,
-      `Organization: ${data.organization}`,
-      `Interest: ${interestLabels[data.interest]}`,
-      "",
-      data.message,
-    ].join("\n"),
-  });
+  // Email and the backup sheet run together. The visitor only sees an error
+  // when both fail, so one outage never loses an inquiry.
+  const [sent, saved] = await Promise.all([
+    sendNotification({
+      replyTo: data.email,
+      subject: `Metablify project inquiry: ${interestLabels[data.interest]}`,
+      text: [
+        `Name: ${data.name}`,
+        `Email: ${data.email}`,
+        `Organization: ${data.organization}`,
+        `Interest: ${interestLabels[data.interest]}`,
+        "",
+        data.message,
+      ].join("\n"),
+    }),
+    saveToSheet("discuss", {
+      Name: data.name,
+      Email: data.email,
+      Organization: data.organization,
+      Interest: interestLabels[data.interest],
+      Message: data.message,
+    }),
+  ]);
 
-  if (!sent.ok) {
+  if (!sent.ok && !saved) {
     return NextResponse.json({ error: sent.error }, { status: 500 });
   }
 
