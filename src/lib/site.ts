@@ -4,7 +4,9 @@ export const siteConfig = {
   description:
     "Metablify is an LC/MS platform built on the first principles of physics. See more in your LC/MS data.",
   email: "info@metablify.com",
-  notifyEmail: process.env.NOTIFY_EMAIL ?? "info@metablify.com",
+  // Form alerts: the shared inbox plus Michael directly. Comma separated.
+  notifyEmail:
+    process.env.NOTIFY_EMAIL ?? "info@metablify.com, mbielski@metablify.com",
   origin: "Donald Danforth Plant Science Center",
   // Served copy of LOGO FILES/metab-logo-final.svg. Intrinsic size from the SVG viewBox.
   logo: {
